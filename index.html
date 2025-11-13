@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Perimeter & Circumference Quiz Game</title>
+<style>
+  body { font-family: "Poppins", sans-serif; text-align: center; background: linear-gradient(135deg, #c8e6c9, #e8f5e9); margin:0; height:100vh; display:flex; justify-content:center; align-items:center; }
+  .container { background:white; border-radius:20px; box-shadow:0 6px 15px rgba(0,0,0,0.2); padding:30px; width:520px; }
+  h1 { color:#2e7d32; margin-bottom:10px; }
+  .tabs { display:flex; justify-content:center; margin-bottom:15px; flex-wrap:wrap; }
+  .tab { padding:8px 14px; margin:4px; border-radius:10px; cursor:pointer; border:2px solid #2e7d32; color:#2e7d32; font-weight:bold; }
+  .tab.active { background:#2e7d32; color:white; }
+  #timer { font-size:18px; font-weight:bold; color:#c62828; margin-bottom:10px; }
+  #question { font-size:20px; margin-bottom:15px; }
+  #diagram { margin:10px auto; display:block; background:#f1f8e9; border:1px solid #c5e1a5; border-radius:6px; }
+  input { font-size:18px; padding:10px; border-radius:8px; border:2px solid #2e7d32; width:180px; text-align:center; }
+  button { background:#2e7d32; color:white; border:none; border-radius:8px; padding:10px 20px; font-size:16px; margin-top:10px; cursor:pointer; }
+  #restart { display:none; background:#ef6c00; }
+  #hint { color:#1565c0; font-size:16px; margin-top:5px; }
+  #message { font-size:18px; margin-top:10px; font-weight:bold; }
+  #scoreboard { font-size:18px; margin-top:10px; color:#2e7d32; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Perimeter & Circumference Quiz</h1>
+
+<div class="tabs">
+  <div class="tab active" id="normalTab">Normal</div>
+  <div class="tab" id="hintTab">Hint</div>
+  <div class="tab" id="plusTab">+</div>
+  <div class="tab" id="minusTab">−</div>
+  <div class="tab" id="multiplyTab">×</div>
+  <div class="tab" id="divideTab">÷</div>
+  <div class="tab" id="piTab">π</div>
+  <div class="tab" id="restartTab">Restart</div>
+</div>
+
+<div id="timer">⏳ Time: 0s</div>
+<div id="question"></div>
+<canvas id="diagram" width="300" height="200"></canvas>
+<input type="text" id="answer" placeholder="Your answer">
+<button id="submit">Submit</button>
+<button id="restart">Restart</button>
+
+<div id="hint"></div>
+<div id="message"></div>
+<div id="scoreboard"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<audio id="clapSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_3b1f4d033d.mp3?filename=clapping-44774.mp3"></audio>
+
+<script>
+const questionEl = document.getElementById("question");
+const canvas = document.getElementById("diagram");
+const ctx = canvas.getContext("2d");
+const answerEl = document.getElementById("answer");
+const messageEl = document.getElementById("message");
+const scoreboardEl = document.getElementById("scoreboard");
+const submitBtn = document.getElementById("submit");
+const restartBtn = document.getElementById("restart");
+const hintEl = document.getElementById("hint");
+const timerEl = document.getElementById("timer");
+const clapSound = document.getElementById("clapSound");
+
+let currentQuestion=0, score=0, correctAnswer=0, hintText="", timer=0, timerInterval;
+let mode="normal", hintMode=false;
+const totalQuestions=50;
+
+function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function startTimer(){clearInterval(timerInterval); timerInterval=setInterval(()=>{timer++; timerEl.textContent=`⏳ Time: ${timer}s`;},1000);}
+
+function drawRectangle(w,h){ctx.clearRect(0,0,canvas.width,canvas.height); ctx.strokeStyle="#2e7d32"; ctx.lineWidth=3; ctx.strokeRect(70,40,w*5,h*5); ctx.font="14px Poppins"; ctx.fillText(`${w} cm`,70+(w*5)/2-10,35); ctx.fillText(`${h} cm`,50,40+(h*5)/2);}
+function drawTriangle(a,b,c){ctx.clearRect(0,0,canvas.width,canvas.height); ctx.strokeStyle="#2e7d32"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(80,150); ctx.lineTo(220,150); ctx.lineTo(150,50); ctx.closePath(); ctx.stroke(); ctx.font="14px Poppins"; ctx.fillText(`${a} cm`,130,165); ctx.fillText(`${b} cm`,225,110); ctx.fillText(`${c} cm`,60,110);}
+function drawCircle(r){ctx.clearRect(0,0,canvas.width,canvas.height); ctx.strokeStyle="#2e7d32"; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(150,100,r*5,0,Math.PI*2); ctx.stroke(); ctx.font="14px Poppins"; ctx.fillText(`r = ${r} cm`,130,100);}
+
+function generateNormalQuestion(){
+  const type=rand(1,3);
+  if(type===1){let w=rand(2,15),h=rand(2,15); questionEl.textContent=`Find the perimeter of this rectangle.`; correctAnswer=2*(w+h); hintText="P = 2(L + W)"; drawRectangle(w,h);}
+  else if(type===2){let a=rand(3,15),b=rand(3,15),c=rand(3,15); questionEl.textContent=`Find the perimeter of this triangle.`; correctAnswer=a+b+c; hintText="Add all sides"; drawTriangle(a,b,c);}
+  else{let r=rand(2,10); questionEl.textContent=`Find the circumference of this circle.`; correctAnswer=parseFloat((2*Math.PI*r).toFixed(2)); hintText="C = 2πr"; drawCircle(r);}
+}
+
+function generateQuestion(){
+  ctx.clearRect(0,0,canvas.width,canvas.height); hintEl.textContent=""; answerEl.value=""; messageEl.textContent=""; scoreboardEl.textContent=`Score: ${score}/${totalQuestions}`;
+  switch(mode){
+    case "normal": generateNormalQuestion(); break;
+    case "+": {let w=rand(3,15),h=rand(3,15); questionEl.textContent=`Find the perimeter using addition:`; correctAnswer=2*(w+h); hintText="Hint: Add all sides → P = L + W + L + W"; drawRectangle(w,h);} break;
+    case "−": {let total=rand(30,60),sideA=rand(5,15),sideB=rand(5,15); questionEl.textContent=`Total perimeter is ${total} cm. Two sides are ${sideA} cm and ${sideB} cm. Find the missing side.`; correctAnswer=(total-(sideA+sideB))/2; hintText="Hint: P = a + b + 2×missing";} break;
+    case "×": {let side=rand(3,12),times=rand(2,4); questionEl.textContent=`A square side is ${side} cm. Multiply the side by ${times} to estimate its perimeter.`; correctAnswer=side*times; hintText="Hint: Square perimeter = 4 × side";} break;
+    case "÷": {let r=rand(3,10); let C=parseFloat((2*Math.PI*r).toFixed(2)); questionEl.textContent=`Circumference is ${C} cm. Find the radius.`; correctAnswer=parseFloat((C/(2*Math.PI)).toFixed(2)); hintText="Hint: r = C ÷ (2π)";} break;
+    case "π": {let r=rand(2,12); questionEl.textContent=`Find the circumference (use π):`; correctAnswer=parseFloat((2*Math.PI*r).toFixed(2)); hintText="Hint: C = 2πr"; drawCircle(r);} break;
+  }
+  if(hintMode) hintEl.textContent=hintText;
+}
+
+function resetQuiz(){
+  score=0; currentQuestion=0; timer=0;
+  submitBtn.style.display="inline-block"; restartBtn.style.display="none";
+  startTimer(); generateQuestion();
+}
+
+function checkAnswer(){
+  let userInput = answerEl.value
+    .replace(/×/g,'*')
+    .replace(/÷/g,'/')
+    .replace(/−/g,'-')
+    .replace(/(\d)π/g,'$1*π')
+    .replace(/π/g, `(${Math.PI})`);
+
+  let userAns;
+  try { userAns = eval(userInput); } 
+  catch(e){ messageEl.textContent="⚠️ Enter a valid number or expression."; messageEl.style.color="red"; return; }
+
+  if(Math.abs(userAns-correctAnswer)<0.01){ 
+    score++; 
+    messageEl.textContent="🎉 Correct!"; 
+    messageEl.style.color="green"; 
+    clapSound.play(); 
+    confetti({particleCount:80,spread:90});
+  } else { 
+    messageEl.textContent=`❌ Incorrect. Correct: ${correctAnswer}`; 
+    messageEl.style.color="red"; 
+  }
+
+  currentQuestion++; 
+  if(currentQuestion<totalQuestions) setTimeout(generateQuestion,1000); 
+  else endGame();
+}
+
+function endGame(){
+  clearInterval(timerInterval);
+  questionEl.textContent="🏁 Quiz Complete!";
+  messageEl.textContent=`Final Score: ${score}/${totalQuestions}`;
+  submitBtn.style.display="none"; restartBtn.style.display="inline-block";
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+// BUTTON EVENTS
+submitBtn.addEventListener("click",checkAnswer);
+restartBtn.addEventListener("click",resetQuiz);
+
+// ENTER KEY
+answerEl.addEventListener("keydown", e => {if(e.key==="Enter") checkAnswer();});
+
+// TAB EVENTS
+function setMode(newMode, tabId){
+  mode=newMode; 
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active")); 
+  document.getElementById(tabId).classList.add("active"); 
+  hintMode=(tabId==="hintTab"); 
+  generateQuestion();
+}
+
+// Normal and Hint tabs
+document.getElementById("normalTab").onclick = ()=>setMode("normal","normalTab");
+document.getElementById("hintTab").onclick = ()=>setMode(mode,"hintTab");
+
+// Operator tabs insert symbols
+document.getElementById("plusTab").onclick     = ()=>{ answerEl.value += "+"; answerEl.focus(); };
+document.getElementById("minusTab").onclick    = ()=>{ answerEl.value += "−"; answerEl.focus(); };
+document.getElementById("multiplyTab").onclick = ()=>{ answerEl.value += "×"; answerEl.focus(); };
+document.getElementById("divideTab").onclick   = ()=>{ answerEl.value += "÷"; answerEl.focus(); };
+document.getElementById("piTab").onclick       = ()=>{ answerEl.value += "π"; answerEl.focus(); };
+document.getElementById("restartTab").onclick  = ()=>{ resetQuiz(); };
+
+// START QUIZ
+startTimer(); generateQuestion();
+</script>
+</body>
+</html>
